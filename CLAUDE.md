@@ -20,4 +20,4 @@ Quick commands:
 .venv/Scripts/python manage.py test
 .venv/Scripts/python manage.py reset_demo        # mainly for Firestore (add --yes)
 ```
-Studio dev password: `mina-demo` (`STUDIO_PASSWORD`). JS helper tests: `/static/tests.html`.
+Studio password: set `STUDIO_PASSWORD` in `.env` (no default; never commit it). JS helper tests: `/static/tests.html`.

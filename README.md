@@ -14,7 +14,7 @@ cp .env.example .env                                         # optional; add LLM
 ```
 
 - Client site: http://127.0.0.1:8000/
-- Mina's studio: http://127.0.0.1:8000/studio/ (dev password `mina-demo`, from `STUDIO_PASSWORD`)
+- Mina's studio: http://127.0.0.1:8000/studio/ (password set via `STUDIO_PASSWORD` in your `.env`)
 - Health check: http://127.0.0.1:8000/api/health
 - JS helper tests: http://127.0.0.1:8000/static/tests.html
 - Backend tests: `.venv/Scripts/python manage.py test`

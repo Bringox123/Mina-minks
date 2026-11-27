@@ -46,8 +46,23 @@ def env_int(name: str, default: int) -> int:
 
 # --- Django core -----------------------------------------------------------
 
-SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-change-me-minaminks")
-DEBUG = env_bool("DJANGO_DEBUG", True)
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+
+# Hosted (Vercel): debug is OFF unless explicitly enabled, and there is no public
+# fallback secret. Sessions are signed cookies, so a known key would let anyone
+# forge a studio login. Without DJANGO_SECRET_KEY a random per-instance key is
+# used: safe, but sessions and aftercare links won't survive a cold start.
+DEBUG = env_bool("DJANGO_DEBUG", not ON_VERCEL)
+SECRET_KEY = env("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if ON_VERCEL:
+        import secrets
+        import warnings
+
+        warnings.warn("DJANGO_SECRET_KEY is not set; using a random per-instance key.")
+        SECRET_KEY = secrets.token_urlsafe(50)
+    else:
+        SECRET_KEY = "dev-insecure-change-me-minaminks"
 ALLOWED_HOSTS = [h.strip() for h in env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
@@ -59,7 +74,7 @@ if f"https://{PRODUCTION_HOST}" not in CSRF_TRUSTED_ORIGINS:
     CSRF_TRUSTED_ORIGINS.append(f"https://{PRODUCTION_HOST}")
 
 # Vercel: TLS terminates at the edge, so trust X-Forwarded-Proto and allow *.vercel.app.
-if os.environ.get("VERCEL"):
+if ON_VERCEL:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     if ".vercel.app" not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(".vercel.app")
@@ -185,7 +200,8 @@ ASSISTANT_RATE_LIMIT_PER_MIN = env_int("ASSISTANT_RATE_LIMIT_PER_MIN", 20)
 
 # "dev" = single shared password (local demo); "firebase" = Firebase Auth ID tokens.
 STUDIO_AUTH_BACKEND = env("STUDIO_AUTH_BACKEND", "dev").strip().lower()
-STUDIO_PASSWORD = env("STUDIO_PASSWORD", "mina-demo" if DEBUG else "")
+# No fallback: if unset, the password login is disabled. Set it in .env / Vercel.
+STUDIO_PASSWORD = env("STUDIO_PASSWORD", "")
 # Firebase mode: comma-separated emails allowed in (in addition to a `staff: true` custom claim).
 STUDIO_STAFF_EMAILS = [e.strip().lower() for e in env("STUDIO_STAFF_EMAILS", "").split(",") if e.strip()]
 # Firebase Web config for the studio login page (public values, not secrets).
