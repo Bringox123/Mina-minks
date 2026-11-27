@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { config } from "../config.js";
 import { t } from "../copy.js";
 import { checkMark, icon } from "../components/icons.js";
+import { media } from "../components/media.js";
 import { showToast } from "../components/toast.js";
 import { navigate, setTitle } from "../router.js";
 import { getState, setState } from "../store.js";
@@ -114,8 +115,17 @@ function renderBooking(b, isNew) {
     h(
       "div",
       { class: "summary" },
-      h("h2", { class: "service-card__title", text: b.service.name }),
-      h("p", { class: "tabular", text: `${formatLong(b.date)} · ${range}` }),
+      h(
+        "div",
+        { class: "summary__head" },
+        b.service.image ? h("div", { class: "summary__thumb" }, media({ src: b.service.image, alt: "", ratio: "1x1" })) : null,
+        h(
+          "div",
+          {},
+          h("h2", { class: "service-card__title", text: b.service.name }),
+          h("p", { class: "tabular", text: `${formatLong(b.date)} · ${range}` })
+        )
+      ),
       h(
         "div",
         { class: "summary__row" },

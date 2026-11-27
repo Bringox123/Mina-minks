@@ -20,6 +20,7 @@ const COPY = {
 
   "hero.title": "Luxury should feel personal.",
   "hero.sub": "Find the set that suits your eyes, then book in under two minutes.",
+  "hero.alt": "Close-up portrait of a signature eyelash extension set",
   "cta.findLook": "Find my look",
   "cta.seeLooks": "See the looks",
   "cta.bookThis": "Book this",
@@ -61,7 +62,7 @@ const COPY = {
   "looks.empty": "No photos for this style yet. Ask the AI what it looks like.",
   "looks.error": "Photos didn't load.",
   "looks.nudge": "Not sure? Let the AI match you ✨",
-  "looks.placeholder": "Illustration. Photos coming soon.",
+  "looks.placeholder": "Curated style inspiration — Mina's studio gallery to be confirmed before launch.",
 
   "services.eyebrow": "The menu",
   "services.title": "The menu",
@@ -201,6 +202,7 @@ const COPY = {
   "aftercare.refillRule": "Refills need at least 50% of your lashes still in place.",
   "aftercare.askMina": "For this set, Mina will confirm the right refill with you.",
   "aftercare.kit": "Aftercare kit · {price} (sample)",
+  "aftercare.kitSub": "Foaming lash cleanser, soft cleansing brush and spoolie wand.",
   "aftercare.notYet": "Your appointment hasn't happened yet. Here's what to expect afterwards.",
   "aftercare.today": "Today",
 

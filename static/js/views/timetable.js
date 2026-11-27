@@ -102,6 +102,7 @@ function buildLayout(root) {
         sub: h(
           "p",
           { class: "service-line" },
+          s.image ? h("span", { class: "service-line__thumb" }, media({ src: s.image, alt: "", ratio: "1x1" })) : null,
           recommended ? h("span", { class: "badge badge--pending", text: t("timetable.recommended") }) : null,
           `${s.name} · ${duration(s.duration_min)} · ${money(s.price_ghs)}`,
           h("a", { class: "btn btn--ghost btn--sm", href: "#/services", text: t("cta.change") })

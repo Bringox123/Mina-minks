@@ -66,19 +66,35 @@ export function serviceCard(service, opts = {}) {
     actions.append(h("label", { class: "compare-toggle" }, input, h("span", { "aria-hidden": "true", text: t("cta.compare") })));
   }
 
+  const eyebrowEl = h("p", { class: "eyebrow", text: service.category });
+  const titleEl = h(
+    `h${headingLevel}`,
+    { class: "service-card__title", id: titleId },
+    compact ? service.name : h("a", { href: detailHref, text: service.name })
+  );
+  const headerNodes =
+    compact && service.image
+      ? [
+          h(
+            "div",
+            { class: "service-card__head" },
+            h("div", { class: "service-card__thumb" }, media({ src: service.image, alt: "", ratio: "1x1" })),
+            h("div", {}, eyebrowEl, titleEl)
+          ),
+        ]
+      : [
+          compact
+            ? null
+            : h("div", { class: "service-card__media" }, media({ src: service.image, alt: "", label: service.name, ratio: "1x1" })),
+          eyebrowEl,
+          titleEl,
+        ];
+
   return h(
     "article",
     { class: classes.join(" "), "aria-labelledby": titleId },
     recommended ? h("span", { class: "service-card__ribbon", text: t("timetable.recommended") }) : null,
-    compact
-      ? null
-      : h("div", { class: "service-card__media" }, media({ src: service.image, alt: "", label: service.name, ratio: "1x1" })),
-    h("p", { class: "eyebrow", text: service.category }),
-    h(
-      `h${headingLevel}`,
-      { class: "service-card__title", id: titleId },
-      compact ? service.name : h("a", { href: detailHref, text: service.name })
-    ),
+    ...headerNodes,
     service.tagline ? h("p", { class: "service-card__tagline", text: reason || service.tagline }) : null,
     h(
       "p",

@@ -1,0 +1,165 @@
+// =============================================================================
+// Mina Minks — Cloud Firestore Security Rules (Prototype)
+// =============================================================================
+//
+// Architecture & Access Model (FIREBASE_HANDOFF.md §2, §5; ADR-009, ADR-010):
+//
+// 1. Server-Only Persistence:
+//    ONLY the Django backend (`data/firestore.py::FirestoreStore`) accesses
+//    Cloud Firestore, using the Firebase Admin SDK (`firebase-admin`).
+//    Admin SDK requests authenticate via service-account / ADC credentials
+//    (or emulator admin bypass) and bypass Security Rules by design.
+//
+// 2. Zero Direct Client Firestore Access:
+//    Browsers/clients NEVER import the Firestore client SDK and NEVER read or
+//    write Firestore directly. The only client-side Firebase usage is
+//    `static/js/studio-login.js`, which loads Firebase Auth (`firebase-auth.js`)
+//    to sign in studio staff and POSTs the Firebase ID token to Django's
+//    `/studio/session` endpoint (`studio/auth.py::verify_firebase_token`),
+//    which issues an HTTP-only signed session cookie.
+//
+// 3. PII & Invariant Protection:
+//    The `bookings` collection stores client PII (`clientName`, `clientPhone`,
+//    `clientEmail`, `notes`). Client booking lookup goes exclusively through
+//    Django (`/api/bookings/<ref>?phone=...` or signed HMAC `?key=...`, ADR-011),
+//    and double-booking prevention relies on server-side transactions over
+//    `slotBlocks`, `holds`, `bookings`, and `holdConfirmations` (invariants I1–I6).
+//
+// 4. Collection Prefix Support (`FIRESTORE_COLLECTION_PREFIX`):
+//    `FirestoreStore` namespaces every collection with an optional prefix
+//    (e.g., `dev_`, `test_`, or empty `""` in production). Denying all reads
+//    and writes at `match /{document=**}` covers both unprefixed and prefixed
+//    collections, as well as any future subcollections, with zero gaps.
+//
+// =============================================================================
+// Assumed Data Model
+// =============================================================================
+//
+// All collection names below may be prefixed by `FIRESTORE_COLLECTION_PREFIX`
+// (for example, `test_services`, `dev_bookings`).
+//
+// Collection: services (or {prefix}services)
+// Document ID: {slug} (string, URL-safe service slug e.g. "hybrid")
+// Fields:
+//   - slug: string (required, matches doc ID, immutable) - service identifier
+//   - name: string (required, non-empty) - display name
+//   - category: string (required, enum: "Classic" | "Hybrid" | "Textured" | "Volume" | "Refill" | "Removal" | "Consult")
+//   - priceGhs: string | null (required key, nullable; decimal string e.g. "350.00" or null for "Ask Mina")
+//   - durationMin: int (required, > 0, 15-min grid) - service duration excluding buffer
+//   - description: string (required, may be "") - long service description
+//   - tagline: string (required, may be "") - short card tagline
+//   - intensity: int (required, 1..5) - lash fullness rating
+//   - bestFor: list<string> (required, may be []) - audience/look tags (tuple in Python)
+//   - maintenance: string (required, enum: "low" | "medium" | "high") - care cadence
+//   - refillEvery: string (required, may be "") - refill recommendation label
+//   - isRefill: bool (required) - true if refill service
+//   - isActive: bool (required) - true if currently bookable
+//   - image: string (required, may be "") - static image path or ""
+//   - sortOrder: int (required, >= 0) - menu ordering key
+//
+// Collection: looks (or {prefix}looks)
+// Document ID: {id} (string, e.g. "look-03")
+// Fields:
+//   - id: string (required, matches doc ID, immutable) - look identifier
+//   - serviceSlug: string (required) - references services/{slug}
+//   - style: string (required, enum: "classic" | "hybrid" | "wet" | "volume" | "mega")
+//   - caption: string (required, non-empty) - display caption
+//   - alt: string (required, non-empty) - accessible alt text
+//   - image: string (required, may be "") - static image path or ""
+//   - sortOrder: int (required, >= 0) - gallery ordering key
+//
+// Collection: openingHours (or {prefix}openingHours)
+// Document ID: {weekday} (string "0".."6", Python convention Monday=0 .. Sunday=6; missing doc = closed)
+// Fields:
+//   - weekday: int (required, 0..6, matches doc ID) - day of week
+//   - openMin: int (required, 0..1439) - opening time in minutes after midnight
+//   - closeMin: int (required, > openMin, <= 1440) - closing time in minutes after midnight
+//
+// Collection: blockedTimes (or {prefix}blockedTimes)
+// Document ID: {id} (string, 12 hex chars from uuid4)
+// Fields:
+//   - id: string (required, matches doc ID, immutable) - block identifier
+//   - date: string (required, ISO "YYYY-MM-DD", Africa/Accra local date)
+//   - startMin: int (required, >= 0, 15-min grid) - half-open interval start
+//   - endMin: int (required, > startMin, <= 1440, 15-min grid) - half-open interval end
+//   - reason: string (required, <= 80 chars, may be "") - studio block note (creates no slotBlocks)
+//
+// Collection: holds (or {prefix}holds)
+// Document ID: {token} (string, 32-char UUID hex)
+// Fields:
+//   - token: string (required, matches doc ID, immutable) - hold token
+//   - serviceSlug: string (required) - references services/{slug}
+//   - date: string (required, ISO "YYYY-MM-DD", Africa/Accra local date)
+//   - startMin: int (required, >= 0, 15-min grid) - held start minute
+//   - endMin: int (required, startMin + durationMin + 15) - held end minute including buffer
+//   - blocks: list<int> (required, non-empty) - 15-min block start minutes owned by this hold
+//   - expiresAt: timestamp (required, UTC) - hold expiration timestamp
+//   - createdAt: timestamp (required, UTC, immutable) - creation timestamp
+//
+// Collection: bookings (or {prefix}bookings)  [CONTAINS PII — SERVER-READABLE ONLY]
+// Document ID: {reference} (string, e.g. "MM-7K3Q")
+// Fields:
+//   - reference: string (required, matches doc ID, immutable) - unique booking reference
+//   - serviceSlug: string (required, immutable) - snapshot service slug
+//   - serviceName: string (required, immutable) - snapshot service name
+//   - priceGhs: string | null (required key, nullable, immutable) - snapshot decimal string or null
+//   - durationMin: int (required, > 0, immutable) - snapshot service duration without buffer
+//   - date: string (required, ISO "YYYY-MM-DD") - appointment local date
+//   - startMin: int (required, >= 0, 15-min grid) - appointment start minute
+//   - endMin: int (required, startMin + durationMin + 15) - end minute including buffer
+//   - clientName: string (required, PII, 2..60 chars) - client name
+//   - clientPhone: string (required, PII, E.164 "+233XXXXXXXXX") - client phone
+//   - clientEmail: string (required, PII, <= 254 chars, may be "") - client email
+//   - notes: string (required, PII, <= 500 chars, may be "") - client notes
+//   - status: string (required, enum: "pending" | "confirmed" | "completed" | "cancelled" | "no_show")
+//   - depositPaid: bool (required) - simulated deposit flag
+//   - holdToken: string (required, immutable) - originating hold token
+//   - blocks: list<int> (required) - occupied 15-min block minutes ([] when cancelled or no_show)
+//   - createdAt: timestamp (required, UTC, immutable) - booking creation timestamp
+//   - updatedAt: timestamp (required, UTC) - last status/reschedule timestamp
+//
+// Collection: slotBlocks (or {prefix}slotBlocks)
+// Document ID: {YYYY-MM-DD}_{minute:04d} (string, e.g. "2026-12-02_0600")
+// Fields:
+//   - date: string (required, ISO "YYYY-MM-DD") - block date
+//   - blockStartMin: int (required, >= 0, 15-min grid) - 15-min block start minute
+//   - ownerType: string (required, enum: "hold" | "booking") - invariant I2 owner type
+//   - ownerId: string (required) - hold token or booking reference
+//
+// Collection: holdConfirmations (or {prefix}holdConfirmations)
+// Document ID: {token} (string, matches originating hold token)
+// Fields:
+//   - bookingRef: string (required, immutable) - confirmed bookings/{reference} ID
+//   - createdAt: timestamp (required, UTC, immutable) - confirmation timestamp
+//
+// =============================================================================
+// Helper & Validation Strategy
+// =============================================================================
+//
+// Standard client helpers (`isAuthenticated()`, `isOwner()`, `uidNotModified()`,
+// `hasRequiredFields()`, `hasOnlyAllowedFields()`, and per-collection domain
+// validators for `create` and `update`) are intentionally omitted from active
+// evaluation because ALL client SDK access is disabled by design (`allow read,
+// write: if false;`).
+//
+// Note: Even an authenticated Firebase user (such as studio staff signing in
+// via `static/js/studio-login.js`) must NEVER access Firestore directly from
+// the browser; all reads, mutations, status transitions, and schema checks run
+// atomically on the Django server via `booking/services.py` and `FirestoreStore`.
+// If direct client Firestore access were ever introduced in the future, every
+// opened path would require strict authentication, role/ownership checks,
+// type/length/enum domain validators on both `create` and `update`, and
+// immutable-field protection before lifting this deny-all rule.
+// =============================================================================
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny and explicit lockdown across all collections (prefixed and unprefixed).
+    // Only the Django backend using the Firebase Admin SDK may read or write Firestore.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

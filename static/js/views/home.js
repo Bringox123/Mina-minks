@@ -11,7 +11,7 @@ import { errorState, openChat, skeletons } from "./shared.js";
 const POPULAR = ["mm-classic", "hybrid", "volume"];
 
 function heroMedia() {
-  const el = media({ alt: "", label: "", ratio: "4x5", tone: "dark", lazy: false });
+  const el = media({ src: "/static/img/hero.jpg", alt: t("hero.alt"), position: "center 35%", ratio: "4x5", tone: "dark", lazy: false });
   el.classList.add("hero__media");
   return el;
 }

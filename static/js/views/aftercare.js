@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { t } from "../copy.js";
 import { icon } from "../components/icons.js";
+import { media } from "../components/media.js";
 import { navigate, setTitle } from "../router.js";
 import { aftercareTicks, getState, loadCatalog, setAftercareTicks, setState } from "../store.js";
 import { h } from "../utils/dom.js";
@@ -50,7 +51,21 @@ function renderAftercare(b, catalog) {
   const today = todayISO();
   const nodes = [];
 
-  nodes.push(pageHead({ eyebrow: t("aftercare.eyebrow", { service: b.service.name, date: formatDayMonth(b.date) }), title: t("aftercare.title") }));
+  nodes.push(
+    pageHead({
+      eyebrow: t("aftercare.eyebrow", { service: b.service.name, date: formatDayMonth(b.date) }),
+      title: t("aftercare.title"),
+      sub:
+        b.service && b.service.image
+          ? h(
+              "p",
+              { class: "service-line" },
+              h("span", { class: "service-line__thumb" }, media({ src: b.service.image, alt: "", ratio: "1x1" })),
+              `${b.service.name} · ${formatDay(b.date)}`
+            )
+          : null,
+    })
+  );
   if (b.date > today || (b.status !== "completed" && b.date === today)) nodes.push(h("p", { class: "notice", text: t("aftercare.notYet") }));
 
   nodes.push(h("p", { class: "keep-dry" }, icon("droplet-off", 28), t("aftercare.keepDry", { date: formatDay(dry.date), time: toLabel(dry.minutes) })));
@@ -119,7 +134,21 @@ function renderAftercare(b, catalog) {
     )
   );
   if (catalog.aftercare_kit) {
-    nodes.push(h("p", { class: "text-muted", text: t("aftercare.kit", { price: money(catalog.aftercare_kit.price_ghs) }) }));
+    nodes.push(
+      h(
+        "div",
+        { class: "aftercare-kit" },
+        catalog.aftercare_kit.image
+          ? h("div", { class: "summary__thumb" }, media({ src: catalog.aftercare_kit.image, alt: catalog.aftercare_kit.name, ratio: "1x1" }))
+          : null,
+        h(
+          "div",
+          { class: "stack stack--sm" },
+          h("strong", { text: t("aftercare.kit", { price: money(catalog.aftercare_kit.price_ghs) }) }),
+          h("p", { class: "text-muted text-small", text: t("aftercare.kitSub") })
+        )
+      )
+    );
   }
   return nodes;
 }

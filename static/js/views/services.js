@@ -146,7 +146,7 @@ async function renderDetail(root, slug) {
     h(
       "div",
       { class: "detail-hero" },
-      media({ src: s.image, alt: "", label: s.name, ratio: "4x5", lazy: false }),
+      media({ src: s.image, alt: `${s.name} — ${s.tagline || s.category}`, label: s.name, ratio: "4x5", lazy: false }),
       h(
         "div",
         { class: "stack" },

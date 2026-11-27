@@ -3,6 +3,7 @@
 import { ApiError, del, get, post } from "./api.js";
 import { t } from "./copy.js";
 import { icon } from "./components/icons.js";
+import { media } from "./components/media.js";
 import { openSheet } from "./components/sheet.js";
 import { slotGrid, slotGridSkeleton } from "./components/slotGrid.js";
 import { showToast } from "./components/toast.js";
@@ -97,6 +98,19 @@ function openBooking(b) {
   const content = h(
     "div",
     { class: "stack stack--lg" },
+    b.service && b.service.image
+      ? h(
+          "div",
+          { class: "summary__head" },
+          h("div", { class: "summary__thumb" }, media({ src: b.service.image, alt: "", ratio: "1x1" })),
+          h(
+            "div",
+            {},
+            h("p", { class: "eyebrow", text: b.service.category || t("studio.service") }),
+            h("p", { class: "service-card__title", text: b.service.name })
+          )
+        )
+      : null,
     h(
       "dl",
       { class: "drawer-facts" },

@@ -13,6 +13,8 @@ every studio view requires it (the `login_required + staff` rule, ARCH §11).
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
 import threading
 from functools import wraps
@@ -50,6 +52,25 @@ def login_dev(request: HttpRequest, password: str) -> bool:
     return True
 
 
+def _load_certificate(raw: str):
+    """
+    Build service-account credentials from FIREBASE_CREDENTIALS, which may be inline
+    JSON, base64-encoded JSON (handy for hosted env vars such as Vercel's), or a file path.
+    """
+    from firebase_admin import credentials
+
+    text = raw.strip()
+    if text.startswith("{"):
+        return credentials.Certificate(json.loads(text))
+    try:
+        decoded = base64.b64decode(text, validate=True).decode("utf-8").strip()
+    except (ValueError, UnicodeDecodeError):
+        decoded = ""
+    if decoded.startswith("{"):
+        return credentials.Certificate(json.loads(decoded))
+    return credentials.Certificate(raw)
+
+
 def _get_firebase_app():
     import firebase_admin
     import firebase_admin.auth  # noqa: F401 - register auth submodule on firebase_admin
@@ -61,7 +82,7 @@ def _get_firebase_app():
         if _FIREBASE_APP_NAME in firebase_admin._apps:
             return firebase_admin.get_app(_FIREBASE_APP_NAME)
         if settings.FIREBASE_CREDENTIALS:
-            cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS)
+            cred = _load_certificate(settings.FIREBASE_CREDENTIALS)
         elif os.environ.get("FIREBASE_AUTH_EMULATOR_HOST"):
             from google.auth.credentials import AnonymousCredentials
 

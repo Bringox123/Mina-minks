@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { t } from "../copy.js";
 import { holdTimer } from "../components/holdTimer.js";
 import { icon } from "../components/icons.js";
+import { media } from "../components/media.js";
 import { actionChips } from "../components/chips.js";
 import { openSheet } from "../components/sheet.js";
 import { showToast } from "../components/toast.js";
@@ -124,7 +125,13 @@ export async function render(root) {
       ),
       pageHead({
         title: t("details.title"),
-        sub: h("p", { class: "service-line" }, `${service.name} · ${duration(service.duration_min)} · `, h("span", { class: "tabular", text: when })),
+        sub: h(
+          "p",
+          { class: "service-line" },
+          service.image ? h("span", { class: "service-line__thumb" }, media({ src: service.image, alt: "", ratio: "1x1" })) : null,
+          `${service.name} · ${duration(service.duration_min)} · `,
+          h("span", { class: "tabular", text: when })
+        ),
       }),
       h("div", { style: { "max-width": "560px" } }, form)
     ),

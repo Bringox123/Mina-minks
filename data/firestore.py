@@ -19,16 +19,22 @@ Rules that must not be broken:
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import os
+import random
 import threading
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeVar
 
 import firebase_admin
 from firebase_admin import credentials, firestore
+from google.api_core import exceptions as google_exceptions
 from google.auth.credentials import AnonymousCredentials
 from google.cloud.firestore_v1.base_query import FieldFilter
 
@@ -56,6 +62,7 @@ HOLD_CONFIRMATIONS = "holdConfirmations"
 _BATCH_LIMIT = 450
 _TX_MAX_ATTEMPTS = 15
 _APP_LOCK = threading.Lock()
+_T = TypeVar("_T")
 
 
 def block_doc_id(day: date, block_start_min: int) -> str:
@@ -68,6 +75,23 @@ class _EmulatorCredentials(credentials.Base):
 
     def get_credential(self) -> AnonymousCredentials:
         return AnonymousCredentials()
+
+
+def _load_certificate(raw: str) -> credentials.Certificate:
+    """
+    Build service-account credentials from FIREBASE_CREDENTIALS, which may be inline
+    JSON, base64-encoded JSON (handy for hosted env vars such as Vercel's), or a file path.
+    """
+    text = raw.strip()
+    if text.startswith("{"):
+        return credentials.Certificate(json.loads(text))
+    try:
+        decoded = base64.b64decode(text, validate=True).decode("utf-8").strip()
+    except (ValueError, UnicodeDecodeError):
+        decoded = ""
+    if decoded.startswith("{"):
+        return credentials.Certificate(json.loads(decoded))
+    return credentials.Certificate(raw)
 
 
 def _normalize_dt(value: Any) -> datetime:
@@ -309,13 +333,15 @@ class FirestoreStore(Store):
         self.credentials_path = credentials_path
         self.prefix = prefix
 
-        app_name = f"minaminks-store:{effective_project}:{credentials_path or 'default'}"
+        # Hash the credentials value so a raw secret (inline JSON) never ends up in the app name.
+        cred_tag = hashlib.sha256(credentials_path.encode()).hexdigest()[:12] if credentials_path else "default"
+        app_name = f"minaminks-store:{effective_project}:{cred_tag}"
         with _APP_LOCK:
             if app_name in firebase_admin._apps:
                 app = firebase_admin.get_app(app_name)
             else:
                 if credentials_path:
-                    cred: credentials.Base | None = credentials.Certificate(credentials_path)
+                    cred: credentials.Base | None = _load_certificate(credentials_path)
                 elif os.environ.get("FIRESTORE_EMULATOR_HOST"):
                     cred = _EmulatorCredentials()
                 else:
@@ -340,6 +366,39 @@ class FirestoreStore(Store):
             return {}
         snaps = list(tx.get_all(refs))
         return {s.id: s for s in snaps}
+
+    def _run_txn(self, fn: Callable[[Any], _T], *, max_attempts: int = _TX_MAX_ATTEMPTS) -> _T:
+        """
+        Execute `fn(tx)` inside a Firestore transaction, retrying on `Aborted` (409)
+        whether raised during reads (`tx.get_all`/`ref.get`) or during `tx._commit()`.
+        Always rolls back on `Aborted` or error and applies randomized jitter backoff
+        to break pessimistic-lock contention under concurrent load.
+        """
+        last_exc: Exception | None = None
+        for attempt in range(max_attempts):
+            tx = self.db.transaction(max_attempts=max_attempts)
+            try:
+                tx._begin()
+                result = fn(tx)
+                tx._commit()
+                return result
+            except google_exceptions.Aborted as exc:
+                last_exc = exc
+                if tx.in_progress:
+                    try:
+                        tx._rollback()
+                    except Exception:  # noqa: BLE001
+                        tx._clean_up()
+                base_delay = min(0.5, 0.03 * (1.6 ** min(attempt, 5)))
+                time.sleep(base_delay * random.uniform(0.5, 1.5))
+            except BaseException:
+                if tx.in_progress:
+                    try:
+                        tx._rollback()
+                    except Exception:  # noqa: BLE001
+                        tx._clean_up()
+                raise
+        raise ValueError(f"Failed to commit transaction in {max_attempts} attempts.") from last_exc
 
     # ------------------------------------------------------------------ catalog
 
@@ -389,7 +448,6 @@ class FirestoreStore(Store):
             return False
         ref = self._col(BLOCKED_TIMES).document(blocked_id)
 
-        @firestore.transactional
         def _txn(tx: Any) -> bool:
             snap = ref.get(transaction=tx)
             if not snap.exists:
@@ -397,7 +455,7 @@ class FirestoreStore(Store):
             tx.delete(ref)
             return True
 
-        return bool(_txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS)))
+        return bool(self._run_txn(_txn))
 
     # -------------------------------------------------------------------- holds
 
@@ -423,7 +481,6 @@ class FirestoreStore(Store):
         hold_ref = self._col(HOLDS).document(hold.token)
         refs_by_id = {block_doc_id(hold.date, m): self._block_ref(hold.date, m) for m in unique_blocks}
 
-        @firestore.transactional
         def _txn(tx: Any) -> Hold:
             snaps_by_id = self._read_blocks(tx, list(refs_by_id.values()))
             occupied = [m for m in blocks if snaps_by_id[block_doc_id(hold.date, int(m))].exists]
@@ -435,14 +492,13 @@ class FirestoreStore(Store):
                 tx.create(ref, _slot_block_doc(hold.date, m, "hold", hold.token))
             return hold
 
-        return _txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS))
+        return self._run_txn(_txn)
 
     def delete_hold(self, token: str) -> bool:
         if not token:
             return False
         hold_ref = self._col(HOLDS).document(token)
 
-        @firestore.transactional
         def _txn(tx: Any) -> bool:
             hold_snap = hold_ref.get(transaction=tx)
             if not hold_snap.exists:
@@ -459,7 +515,7 @@ class FirestoreStore(Store):
                     tx.delete(snap.reference)
             return True
 
-        return bool(_txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS)))
+        return bool(self._run_txn(_txn))
 
     def purge_expired_holds(self, now: datetime) -> int:
         now_utc = _normalize_dt(now)
@@ -469,31 +525,29 @@ class FirestoreStore(Store):
         if not expired_snaps:
             return 0
 
+        def _purge_one(tx: Any, hold_token: str) -> bool:
+            hold_ref = self._col(HOLDS).document(hold_token)
+            hold_snap = hold_ref.get(transaction=tx)
+            if not hold_snap.exists:
+                return False
+            data = hold_snap.to_dict() or {}
+            if _normalize_dt(data["expiresAt"]) > now_utc:
+                return False
+            hold_day = _to_date(data["date"])
+            block_mins = list(dict.fromkeys(int(m) for m in data.get("blocks", ())))
+            block_refs = [self._block_ref(hold_day, m) for m in block_mins]
+            snaps_by_id = self._read_blocks(tx, block_refs)
+
+            tx.delete(hold_ref)
+            for snap in snaps_by_id.values():
+                if snap.exists and _block_owner(snap) == ("hold", hold_token):
+                    tx.delete(snap.reference)
+            return True
+
         purged = 0
         for candidate in expired_snaps:
             token = candidate.id
-            hold_ref = self._col(HOLDS).document(token)
-
-            @firestore.transactional
-            def _txn(tx: Any, ref: Any = hold_ref, hold_token: str = token) -> bool:
-                hold_snap = ref.get(transaction=tx)
-                if not hold_snap.exists:
-                    return False
-                data = hold_snap.to_dict() or {}
-                if _normalize_dt(data["expiresAt"]) > now_utc:
-                    return False
-                hold_day = _to_date(data["date"])
-                block_mins = list(dict.fromkeys(int(m) for m in data.get("blocks", ())))
-                block_refs = [self._block_ref(hold_day, m) for m in block_mins]
-                snaps_by_id = self._read_blocks(tx, block_refs)
-
-                tx.delete(ref)
-                for snap in snaps_by_id.values():
-                    if snap.exists and _block_owner(snap) == ("hold", hold_token):
-                        tx.delete(snap.reference)
-                return True
-
-            if _txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS)):
+            if self._run_txn(lambda tx, hold_token=token: _purge_one(tx, hold_token)):
                 purged += 1
         return purged
 
@@ -548,11 +602,12 @@ class FirestoreStore(Store):
             block_doc_id(booking.date, m): self._block_ref(booking.date, m) for m in unique_new_blocks
         }
 
-        @firestore.transactional
         def _txn(tx: Any) -> tuple[str, Booking | None]:
             conf_snap = conf_ref.get(transaction=tx)
             if conf_snap.exists:
                 existing_ref = (conf_snap.to_dict() or {}).get("bookingRef", "")
+                if not existing_ref:
+                    raise BookingNotFound(existing_ref)
                 existing_snap = self._col(BOOKINGS).document(existing_ref).get(transaction=tx)
                 if not existing_snap.exists:
                     raise BookingNotFound(existing_ref)
@@ -614,7 +669,7 @@ class FirestoreStore(Store):
             tx.delete(hold_ref)
             return ("CREATED", booking)
 
-        status, result = _txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS))
+        status, result = self._run_txn(_txn)
         if status == "EXPIRED":
             raise HoldExpiredError(token)
         if status == "IDEMPOTENT":
@@ -637,7 +692,6 @@ class FirestoreStore(Store):
         now_utc = _normalize_dt(now)
         booking_ref = self._col(BOOKINGS).document(reference)
 
-        @firestore.transactional
         def _txn(tx: Any) -> Booking:
             snap = booking_ref.get(transaction=tx)
             if not snap.exists:
@@ -660,7 +714,7 @@ class FirestoreStore(Store):
 
             return replace(current, status=status, updated_at=now_utc)
 
-        return _txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS))
+        return self._run_txn(_txn)
 
     def move_booking(
         self,
@@ -680,7 +734,6 @@ class FirestoreStore(Store):
             block_doc_id(new_date, m): self._block_ref(new_date, m) for m in unique_new_blocks
         }
 
-        @firestore.transactional
         def _txn(tx: Any) -> Booking:
             snap = booking_ref.get(transaction=tx)
             if not snap.exists:
@@ -737,7 +790,7 @@ class FirestoreStore(Store):
                 updated_at=now_utc,
             )
 
-        return _txn(self.db.transaction(max_attempts=_TX_MAX_ATTEMPTS))
+        return self._run_txn(_txn)
 
     # -------------------------------------------------------------- maintenance
 
