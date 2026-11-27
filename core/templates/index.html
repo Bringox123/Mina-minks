@@ -1,0 +1,35 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Mina Minks lash artistry, Accra. Find the set that suits your eyes, then book in under two minutes.">
+  <title>Mina Minks · Lash artistry, Accra</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/utilities.css' %}">
+  <script type="module" src="{% static 'js/main.js' %}"></script>
+</head>
+<body
+  data-poll-seconds="{{ config.poll_seconds }}"
+  data-hold-ttl="{{ config.hold_ttl }}"
+  data-slot-step="{{ config.slot_step }}"
+  data-buffer="{{ config.buffer }}"
+  data-whatsapp="{{ config.whatsapp }}"
+  data-phone="{{ config.phone }}"
+  data-email="{{ config.email }}"
+  data-debug-allowed="{{ config.debug }}">
+  <div id="app-chrome-top"></div>
+  <main id="main" class="page" tabindex="-1">
+    <noscript><p class="container">This booking site needs JavaScript. You can still message Mina on WhatsApp.</p></noscript>
+  </main>
+  <div id="app-chrome-bottom"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

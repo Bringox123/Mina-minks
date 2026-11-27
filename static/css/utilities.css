@@ -1,0 +1,46 @@
+/* Small helpers (DESIGN §19.1). */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-muted {
+  color: var(--color-muted);
+}
+
+.text-small {
+  font-size: var(--text-small);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-auto {
+  margin-top: auto;
+}
+
+.w-full {
+  width: 100%;
+}
+
+.hide-lg {
+  display: initial;
+}
+
+@media (min-width: 1024px) {
+  .hide-lg {
+    display: none;
+  }
+}

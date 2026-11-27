@@ -1,0 +1,102 @@
+{% extends "studio/base.html" %}
+{% load static %}
+{% block title %}{{ day|date:"D j M" }}{% endblock %}
+{% block body %}
+<div class="studio-shell">
+  <nav class="studio-nav" aria-label="Studio">
+    <a class="studio-nav__brand wordmark" href="/studio/">Mina Minks</a>
+    <ul class="studio-nav__list">
+      <li><a class="studio-nav__link" href="/studio/" {% if is_today %}aria-current="page"{% endif %}>Today</a></li>
+      <li><button class="studio-nav__link" type="button" data-action="block-time">Block time</button></li>
+      <li><a class="studio-nav__link" href="/" target="_blank" rel="noopener">Client site</a></li>
+      <li>
+        <form method="post" action="/studio/logout/">{% csrf_token %}
+          <button class="studio-nav__link" type="submit">Sign out</button>
+        </form>
+      </li>
+    </ul>
+  </nav>
+
+  <main class="studio-main" id="main">
+    <header class="studio-header">
+      <h1 class="studio-header__title">{{ day|date:"l, j M" }}</h1>
+      <div class="studio-header__nav" role="group" aria-label="Change day">
+        <a class="btn btn--secondary btn--sm" href="?date={{ prev }}" aria-label="Previous day">◀</a>
+        <a class="btn btn--secondary btn--sm" href="/studio/" {% if is_today %}aria-current="date"{% endif %}>Today</a>
+        <a class="btn btn--secondary btn--sm" href="?date={{ next }}" aria-label="Next day">▶</a>
+        <label class="visually-hidden" for="jump-date">Go to date</label>
+        <input class="field__input field__input--sm" type="date" id="jump-date" value="{{ day|date:'Y-m-d' }}" data-action="jump">
+      </div>
+      <button class="btn btn--primary btn--sm" type="button" data-action="block-time">+ Block time</button>
+    </header>
+
+    <p class="studio-stats" aria-label="Day summary">
+      <span><strong class="tabular">{{ stats.count }}</strong> booking{{ stats.count|pluralize }}</span>
+      <span aria-hidden="true">·</span>
+      <span><strong class="tabular">GH₵ {{ stats.expected }}</strong> expected</span>
+      <span aria-hidden="true">·</span>
+      <span><strong class="tabular">{{ stats.refills_due }}</strong> refill{{ stats.refills_due|pluralize }} due this week</span>
+    </p>
+
+    {% if closed %}
+      <p class="studio-banner">The studio is closed on {{ day|date:"l" }}s. Bookings can't be made for this day.</p>
+    {% endif %}
+
+    {% if not rows and not blocks %}
+      <div class="empty-state">
+        <p class="empty-state__title">No bookings today. Enjoy the breather.</p>
+      </div>
+    {% endif %}
+
+    <section class="studio-timeline" aria-label="Timeline {{ open_label }} to {{ close_label }}"
+             style="--span: {{ span }}; --ppm: {{ px_per_min }}px">
+      {% for mark in hour_marks %}
+        <div class="studio-timeline__hour" style="--top: {{ mark.top }}"><span class="tabular">{{ mark.label }}</span></div>
+      {% endfor %}
+      {% for b in blocks %}
+        <button type="button" class="studio-block studio-block--blocked" style="--top: {{ b.top }}; --len: {{ b.len }}; --buffer: 0"
+                data-blocked="{{ b.blocked.id }}">
+          <span class="studio-block__title">{{ b.blocked.reason|default:"Blocked" }}</span>
+          <span class="studio-block__meta tabular">{{ b.label }}</span>
+        </button>
+      {% endfor %}
+      {% for row in timeline %}
+        <button type="button" class="studio-block studio-block--{{ row.category }}"
+                style="--top: {{ row.top }}; --len: {{ row.len }}; --buffer: {{ row.buffer }}"
+                data-ref="{{ row.booking.reference }}" aria-haspopup="dialog">
+          <span class="studio-block__title">{{ row.booking.service_name }} · {{ row.booking.client_name }}</span>
+          <span class="studio-block__meta"><span class="tabular">{{ row.label }}</span>{% if row.booking.notes %} · {{ row.booking.notes|truncatechars:40 }}{% endif %}</span>
+          <span class="badge badge--{{ row.booking.status }}">{{ row.status_label }}</span>
+        </button>
+      {% endfor %}
+    </section>
+
+    <ol class="studio-list" aria-label="Bookings in time order">
+      {% for row in rows %}
+        <li>
+          <button type="button" class="studio-card studio-card--{{ row.category }}" data-ref="{{ row.booking.reference }}" aria-haspopup="dialog">
+            <span class="studio-card__time tabular">{{ row.label }}</span>
+            <span class="studio-card__body">
+              <span class="studio-card__title">{{ row.booking.service_name }}</span>
+              <span class="studio-card__meta">{{ row.booking.client_name }}{% if row.booking.notes %} · {{ row.booking.notes|truncatechars:40 }}{% endif %}</span>
+            </span>
+            <span class="badge badge--{{ row.booking.status }}">{{ row.status_label }}</span>
+          </button>
+        </li>
+      {% endfor %}
+      {% for b in blocks %}
+        <li>
+          <button type="button" class="studio-card studio-card--blocked" data-blocked="{{ b.blocked.id }}">
+            <span class="studio-card__time tabular">{{ b.label }}</span>
+            <span class="studio-card__body"><span class="studio-card__title">{{ b.blocked.reason|default:"Blocked" }}</span></span>
+          </button>
+        </li>
+      {% endfor %}
+    </ol>
+  </main>
+</div>
+
+{{ studio_data|json_script:"studio-data" }}
+{% csrf_token %}
+<script type="module" src="{% static 'js/studio.js' %}"></script>
+{% endblock %}

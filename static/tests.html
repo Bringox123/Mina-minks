@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mina Minks · JS helper tests</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <style>
+    body { padding: var(--space-5); gap: var(--space-3); }
+    .pass { color: var(--color-success); }
+    .fail { color: var(--color-danger); font-weight: 600; }
+    #summary { font-size: var(--text-h3); font-weight: 600; }
+    li { font-family: ui-monospace, monospace; font-size: var(--text-small); }
+  </style>
+</head>
+<body>
+  <h1>JS helper tests</h1>
+  <p id="summary" role="status">Running…</p>
+  <ol id="results"></ol>
+  <script type="module" src="js/tests/run.js"></script>
+</body>
+</html>

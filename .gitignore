@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+staticfiles/
+*.sqlite3
+# Firebase
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+firebase-debug.log
+firestore-debug.log
+.firebase/

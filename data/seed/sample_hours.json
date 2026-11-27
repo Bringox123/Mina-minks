@@ -1,0 +1,10 @@
+{
+  "_note": "SAMPLE hours, to be confirmed with Mina. weekday uses Python numbering: Monday=0 ... Sunday=6. Closed Sun-Mon.",
+  "hours": [
+    {"weekday": 1, "open": "09:00", "close": "18:00"},
+    {"weekday": 2, "open": "09:00", "close": "18:00"},
+    {"weekday": 3, "open": "09:00", "close": "18:00"},
+    {"weekday": 4, "open": "09:00", "close": "18:00"},
+    {"weekday": 5, "open": "09:00", "close": "18:00"}
+  ]
+}

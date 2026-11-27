@@ -1,0 +1,8 @@
+# Keep this minimal (build skill §2). Ask before adding anything.
+Django>=5.2,<6
+python-dotenv>=1.0
+httpx>=0.27
+# Hosted deploy only (serves static files):
+# whitenoise>=6.7
+# Firestore backend (DATA_BACKEND=firestore). Added by the database agent:
+firebase-admin>=6.5

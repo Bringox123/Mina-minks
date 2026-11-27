@@ -1,0 +1,104 @@
+/*
+ * Design tokens (DESIGN §4–§9). The ONLY file allowed to contain raw colour values.
+ * Gold (#b8925a) is for fills/decoration only, never text on cream: use --color-gold-deep.
+ */
+:root {
+  /* Colour: core palette (§4.1) */
+  --color-ink: #0b0a0b;
+  --color-ink-soft: #1c1a1b;
+  --color-cream: #f7f1ea;
+  --color-sand: #ede4da;
+  --color-blush: #e8c7c0;
+  --color-gold: #b8925a;
+  --color-gold-deep: #7f6033;
+  --color-gold-bright: #d9a441;
+  --color-muted: #6b625d;
+  --color-muted-on-dark: #a39a95;
+  --color-success: #2f6b4f;
+  --color-danger: #9b2c2c;
+
+  /* Lines and tints */
+  --color-line: rgba(11, 10, 11, 0.12);
+  --color-line-strong: rgba(11, 10, 11, 0.28);
+  --color-line-on-dark: rgba(247, 241, 234, 0.14);
+  --color-overlay: rgba(11, 10, 11, 0.5);
+  --color-success-tint: rgba(47, 107, 79, 0.12);
+  --color-danger-tint: rgba(155, 44, 44, 0.08);
+  --color-gold-tint: rgba(184, 146, 90, 0.22);
+  --color-blush-glow: rgba(232, 199, 192, 0.65);
+  --color-ink-fade: rgba(11, 10, 11, 0.78);
+  --color-transparent: rgba(11, 10, 11, 0);
+  --color-cream-fade: rgba(247, 241, 234, 0);
+  --color-hatch: rgba(11, 10, 11, 0.07);
+  --color-shimmer: rgba(247, 241, 234, 0.55);
+
+  /* Category tints (dashboard blocks) */
+  --tint-classic: #f3e6e1;
+  --tint-hybrid: #efd9d3;
+  --tint-textured: #e9e0d4;
+  --tint-volume: #ecd3cc;
+  --tint-refill: #f1ebe3;
+  --tint-other: #ede4da;
+
+  /* Typography (§5) */
+  --font-display: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --font-body: "DM Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --text-display: clamp(2.5rem, 1.7rem + 3.6vw, 4rem);
+  --text-h1: clamp(2rem, 1.6rem + 1.8vw, 2.75rem);
+  --text-h2: clamp(1.5rem, 1.3rem + 0.9vw, 2rem);
+  --text-h3: clamp(1.125rem, 1.08rem + 0.2vw, 1.25rem);
+  --text-body: clamp(1rem, 0.97rem + 0.12vw, 1.0625rem);
+  --text-small: 0.875rem;
+  --text-micro: 0.75rem;
+  --text-price: clamp(1.375rem, 1.33rem + 0.2vw, 1.5rem);
+
+  --leading-display: 1.05;
+  --leading-h1: 1.1;
+  --leading-h2: 1.2;
+  --leading-h3: 1.3;
+  --leading-body: 1.55;
+  --leading-small: 1.45;
+  --tracking-micro: 0.08em;
+  --tracking-wordmark: 0.02em;
+
+  /* Spacing (§6.1, 4-point base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+
+  --content-max: 1120px;
+  --measure: 65ch;
+  --header-height: 60px;
+  --sticky-bar-height: 88px;
+  --tap: 44px;
+
+  /* Shape (§7) */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --shadow-1: 0 1px 2px rgba(11, 10, 11, 0.06), 0 2px 8px rgba(11, 10, 11, 0.04);
+  --shadow-2: 0 6px 24px rgba(11, 10, 11, 0.1);
+  --shadow-3: 0 16px 48px rgba(11, 10, 11, 0.18);
+
+  /* Motion (§9) */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-chat: 40;
+  --z-sheet: 50;
+  --z-toast: 60;
+  --z-banner: 70;
+}

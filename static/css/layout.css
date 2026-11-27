@@ -1,0 +1,238 @@
+/* Layout primitives (DESIGN §6). Mobile-first; breakpoints 640 / 1024. */
+.container {
+  width: 100%;
+  max-width: calc(var(--content-max) + 2 * var(--space-4));
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .container {
+    padding-inline: var(--space-6);
+    max-width: calc(var(--content-max) + 2 * var(--space-6));
+  }
+}
+
+.page {
+  flex: 1 0 auto;
+  padding-bottom: var(--space-7);
+}
+
+.page:focus {
+  outline: none;
+}
+
+.page--with-bar {
+  padding-bottom: calc(var(--sticky-bar-height) + var(--space-7) + env(safe-area-inset-bottom));
+}
+
+.view-enter {
+  animation: view-in var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes view-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap, var(--space-4));
+}
+
+.stack--sm {
+  --stack-gap: var(--space-2);
+}
+
+.stack--lg {
+  --stack-gap: var(--space-6);
+}
+
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cluster-gap, var(--space-3));
+}
+
+.section {
+  padding-block: var(--space-7);
+}
+
+@media (min-width: 1024px) {
+  .section {
+    padding-block: var(--space-8);
+  }
+}
+
+.section--sand {
+  background: var(--color-sand);
+}
+
+.section--ink {
+  background: var(--color-ink);
+  color: var(--color-cream);
+}
+
+.card-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .card-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-5);
+  }
+}
+
+@media (min-width: 1024px) {
+  .card-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.look-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 640px) {
+  .look-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+@media (min-width: 1024px) {
+  .look-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.scroll-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(260px, 78%);
+  gap: var(--space-4);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: var(--space-3);
+  scrollbar-width: thin;
+}
+
+.scroll-row > * {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 1024px) {
+  .scroll-row {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, 1fr);
+    overflow: visible;
+  }
+}
+
+/* Split view (lg): timetable 7 cols, summary 5 cols, sticky. */
+.split {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Let wide children (the scrolling date strip) shrink instead of widening the column. */
+.split > * {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: 7fr 5fr;
+    align-items: start;
+  }
+
+  .split__aside {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-5));
+  }
+}
+
+.split__aside--lg-only {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .split__aside--lg-only {
+    display: block;
+  }
+}
+
+/* Sticky action bar (sm/md). */
+.sticky-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: var(--z-sticky);
+  background: var(--color-cream);
+  border-top: 1px solid var(--color-line);
+  box-shadow: var(--shadow-2);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+}
+
+.sticky-bar__inner {
+  max-width: var(--content-max);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 640px) {
+  .sticky-bar__inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+}
+
+.sticky-bar__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.sticky-bar .btn {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .sticky-bar .btn {
+    width: auto;
+    min-width: 220px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sticky-bar--lg-hidden {
+    display: none;
+  }
+
+  .page--with-bar.page--bar-lg-hidden {
+    padding-bottom: var(--space-7);
+  }
+}

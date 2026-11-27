@@ -1,0 +1,43 @@
+{% extends "studio/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<main class="studio-login">
+  <div class="studio-login__card stack">
+    <p class="eyebrow">Studio</p>
+    <h1 class="studio-login__title">Mina Minks</h1>
+
+    {% if backend == "dev" %}
+      {% if dev_enabled %}
+        <form method="post" class="stack" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="field">
+            <label class="field__label" for="password">Studio password</label>
+            <input class="field__input" id="password" name="password" type="password" autocomplete="current-password" required autofocus
+                   {% if error %}aria-invalid="true" aria-describedby="password-error"{% endif %}>
+            {% if error %}<p class="field__error" id="password-error" role="alert">{{ error }}</p>{% endif %}
+            <p class="field__help">Local demo sign-in. Set <code>STUDIO_PASSWORD</code> in <code>.env</code>.</p>
+          </div>
+          <button class="btn btn--primary" type="submit">Sign in</button>
+        </form>
+      {% else %}
+        <p role="alert">Studio sign-in is turned off. Set <code>STUDIO_PASSWORD</code> or switch to Firebase sign-in.</p>
+      {% endif %}
+    {% else %}
+      {# Firebase Auth sign-in. The DB agent wires this up (FIREBASE_HANDOFF.md §6). #}
+      <div id="firebase-login" class="stack"
+           data-api-key="{{ firebase.api_key }}"
+           data-auth-domain="{{ firebase.auth_domain }}"
+           data-project-id="{{ firebase.project_id }}"
+           data-next="{{ next }}">
+        <p class="text-muted">Sign in with your studio account.</p>
+        <p class="field__error" role="alert" hidden data-error></p>
+      </div>
+      {% csrf_token %}
+      {% load static %}
+      <script type="module" src="{% static 'js/studio-login.js' %}"></script>
+    {% endif %}
+    <p><a class="link" href="/">← Back to the client site</a></p>
+  </div>
+</main>
+{% endblock %}
